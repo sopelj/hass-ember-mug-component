@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
 from bleak import BleakClient, BleakError
+from bleak_retry_connector import establish_connection
 from ember_mug.consts import DEVICE_SERVICE_UUIDS
 from ember_mug.utils import get_model_info_from_advertiser_data
 from homeassistant import config_entries
@@ -49,17 +50,16 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self,
         discovery_info: BluetoothServiceInfoBleak,
     ) -> FlowResult:
-        """Handle the bluetooth discovery step."""
-        _LOGGER.debug("Discovered bluetooth device: %s", discovery_info)
+        """Handle the Bluetooth discovery step."""
+        _LOGGER.debug("Discovered Bluetooth device: %s", discovery_info)
         await self.async_set_unique_id(discovery_info.address.replace(":", "").lower())
         self._abort_if_unique_id_configured(reload_on_update=False)
 
         try:
-            async with BleakClient(discovery_info.device) as client:
-                await client.connect()
-                with contextlib.suppress(BleakError, EOFError):
-                    await client.pair()
-        except BleakError:
+            client = await establish_connection(client_class=BleakClient, device=discovery_info.device)
+            with contextlib.suppress(BleakError, EOFError):
+                await client.pair()
+        except BleakError, TimeoutError:
             self.async_abort(reason="cannot_connect")
 
         self._discovery_info = discovery_info
@@ -104,11 +104,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     )
                     continue
                 try:
-                    async with BleakClient(service_info.device) as client:
-                        await client.connect()
-                        with contextlib.suppress(BleakError, EOFError):
-                            await client.pair()
-                except BleakError:
+                    client = await establish_connection(client_class=BleakClient, device=service_info.device)
+                    with contextlib.suppress(BleakError, EOFError):
+                        await client.pair()
+                except BleakError, TimeoutError:
                     self.async_abort(reason="cannot_connect")
                 self._discovery_info = service_info
                 break
