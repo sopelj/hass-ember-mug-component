@@ -56,7 +56,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured(reload_on_update=False)
 
         try:
-            client = await establish_connection(client_class=BleakClient, device=discovery_info.device)
+            client = await establish_connection(
+                client_class=BleakClient,
+                device=discovery_info.device,
+                name=f"{discovery_info.device.address}",
+            )
             with contextlib.suppress(BleakError, EOFError):
                 await client.pair()
         except BleakError, TimeoutError:
@@ -104,7 +108,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     )
                     continue
                 try:
-                    client = await establish_connection(client_class=BleakClient, device=service_info.device)
+                    client = await establish_connection(
+                        client_class=BleakClient,
+                        device=service_info.device,
+                        name=f"{service_info.device.address}",
+                    )
                     with contextlib.suppress(BleakError, EOFError):
                         await client.pair()
                 except BleakError, TimeoutError:
