@@ -66,6 +66,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Initialize the config flow."""
         self._discovery_info: BluetoothServiceInfoBleak | None = None
         self._model_info: ModelInfo | None = None
+        self._paired = False
 
     async def async_step_bluetooth(
         self,
@@ -76,9 +77,6 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(discovery_info.address.replace(":", "").lower())
         self._abort_if_unique_id_configured(reload_on_update=False)
 
-        if not await _async_connect_and_pair(discovery_info):
-            return self.async_abort(reason="cannot_connect")
-
         self._discovery_info = discovery_info
         self._model_info = get_model_info_from_advertiser_data(discovery_info.advertisement)
         default_name = self._model_info.name.split("(")[0].strip() if self._model_info else "Ember Mug"
@@ -86,7 +84,57 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_NAME: default_name,
             CONF_ADDRESS: discovery_info.address,
         }
-        return await self.async_step_user()
+        # A mug is often discovered because the user just put it in pairing mode, so try
+        # pairing now while that window is open. If it fails (e.g. a Mug 3, which only accepts
+        # new pairings in pairing mode, isn't in it), ask the user to put it in pairing mode.
+        if await _async_connect_and_pair(discovery_info):
+            self._paired = True
+            return await self.async_step_user()
+        return await self.async_step_pair()
+
+    def _async_candidates(self) -> list[BluetoothServiceInfoBleak]:
+        """Return unconfigured Ember devices, strongest signal first."""
+        current_addresses = self._async_current_ids(include_ignore=False)
+        candidates = []
+        for service_info in async_discovered_service_info(self.hass):
+            unique_id = service_info.address.replace(":", "").lower()
+            if unique_id in current_addresses:
+                _LOGGER.debug("Skipping device %s which is already setup", service_info.address)
+                continue
+            if not set(service_info.service_uuids).intersection(DEVICE_SERVICE_UUIDS) and (
+                not service_info.name or not service_info.name.startswith("Ember")
+            ):
+                _LOGGER.debug(
+                    "Skipping unrelated device %s with services: %s",
+                    service_info.name,
+                    service_info.service_uuids,
+                )
+                continue
+            candidates.append(service_info)
+        # Strongest signal first, so a stale cached device (e.g. a mug with a dead
+        # battery still remembered at RSSI -127) is tried last instead of first.
+        return sorted(candidates, key=lambda info: info.rssi, reverse=True)
+
+    async def async_step_pair(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> FlowResult:
+        """Ask the user to put the mug in pairing mode, then connect and pair."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            # Discovered device: only that one. Manual setup: every candidate, strongest first.
+            candidates = [self._discovery_info] if self._discovery_info else self._async_candidates()
+            for service_info in candidates:
+                if not await _async_connect_and_pair(service_info):
+                    # Unreachable (out of range, flat battery, not in pairing mode): try the next one
+                    continue
+                self._discovery_info = service_info
+                self._model_info = get_model_info_from_advertiser_data(service_info.advertisement)
+                self._paired = True
+                return await self.async_step_user()
+            # Show the instructions again so the user can retry without restarting the wizard
+            errors["base"] = "cannot_connect"
+        return self.async_show_form(step_id="pair", data_schema=vol.Schema({}), errors=errors)
 
     async def async_step_user(
         self,
@@ -103,40 +151,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured(reload_on_update=False)
             return self.async_create_entry(title=user_input[CONF_NAME], data=user_input)
 
-        if not self._discovery_info:
-            current_addresses = self._async_current_ids(include_ignore=False)
-            candidates_found = False
-            # Strongest signal first, so a stale cached device (e.g. a mug with a dead
-            # battery still remembered at RSSI -127) is tried last instead of first.
-            service_infos = sorted(
-                async_discovered_service_info(self.hass),
-                key=lambda info: info.rssi,
-                reverse=True,
-            )
-            for service_info in service_infos:
-                address = service_info.address
-                unique_id = address.replace(":", "").lower()
-                if unique_id in current_addresses:
-                    _LOGGER.debug("Skipping device %s which is already setup", service_info.address)
-                    continue
-                if not set(service_info.service_uuids).intersection(DEVICE_SERVICE_UUIDS) and (
-                    not service_info.name or not service_info.name.startswith("Ember")
-                ):
-                    _LOGGER.debug(
-                        "Skipping unrelated device %s with services: %s",
-                        service_info.name,
-                        service_info.service_uuids,
-                    )
-                    continue
-                candidates_found = True
-                if not await _async_connect_and_pair(service_info):
-                    # Unreachable (out of range, flat battery, not in pairing mode): try the next one
-                    continue
-                self._discovery_info = service_info
-                self._model_info = get_model_info_from_advertiser_data(service_info.advertisement)
-                break
-            else:
-                return self.async_abort(reason="cannot_connect" if candidates_found else "no_new_devices")
+        if not self._paired:
+            if not self._discovery_info and not self._async_candidates():
+                return self.async_abort(reason="no_new_devices")
+            return await self.async_step_pair()
 
         name = self._discovery_info.name
         default_name = self._model_info.name.split("(")[0].strip() if self._model_info else name

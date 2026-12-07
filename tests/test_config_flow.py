@@ -67,7 +67,7 @@ def make_service_info(address: str, rssi: int) -> BluetoothServiceInfoBleak:
 
 
 async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
-    """Test discovery via bluetooth with a valid device."""
+    """A discovered mug that is already in pairing mode pairs straight away, without the instructions."""
     connection = patch_establish_connection()
     with connection:
         result = await hass.config_entries.flow.async_init(
@@ -75,6 +75,8 @@ async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
             context={"source": SOURCE_BLUETOOTH},
             data=MUG_SERVICE_INFO,
         )
+
+    assert connection.attempted == [TEST_MAC]
     # The pairing connection is released again
     assert len(connection.clients) == 1
     connection.clients[0].disconnect.assert_awaited_once()
@@ -107,16 +109,30 @@ async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
     assert len(mock_setup_entry.mock_calls) == 1
 
 
-async def test_bluetooth_discovery_cannot_connect(hass: HomeAssistant) -> None:
-    """An unreachable discovered mug aborts instead of continuing to the form."""
+async def test_bluetooth_discovery_cannot_connect_then_retry(hass: HomeAssistant) -> None:
+    """A discovered mug that isn't in pairing mode gets the instructions, and a retry works."""
     with patch_establish_connection(fail_for=(TEST_MAC,)):
         result = await hass.config_entries.flow.async_init(
             "ember_mug",
             context={"source": SOURCE_BLUETOOTH},
             data=MUG_SERVICE_INFO,
         )
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "cannot_connect"
+        # Instructions, not an abort and not an error yet
+        assert result["type"] == FlowResultType.FORM
+        assert result["step_id"] == "pair"
+        assert not result["errors"]
+
+        # Submitting while it still isn't in pairing mode shows an error on the same step
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "pair"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    # The user puts the mug in pairing mode again and presses Submit
+    with patch_establish_connection():
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "user"
 
 
 async def test_user_step_skips_unreachable_and_tries_strongest_first(hass: HomeAssistant) -> None:
@@ -127,6 +143,12 @@ async def test_user_step_skips_unreachable_and_tries_strongest_first(hass: HomeA
     connection = patch_establish_connection(fail_for=(near.address,))
     with patch_discovered(stale, near, far), connection:
         result = await hass.config_entries.flow.async_init("ember_mug", context={"source": SOURCE_USER})
+        # Pairing instructions first, nothing connected yet
+        assert result["type"] == FlowResultType.FORM
+        assert result["step_id"] == "pair"
+        assert connection.attempted == []
+
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
 
     # Tried strongest first, skipped the unreachable one, stopped at the first that worked
     assert connection.attempted == [near.address, far.address]
@@ -136,12 +158,14 @@ async def test_user_step_skips_unreachable_and_tries_strongest_first(hass: HomeA
 
 
 async def test_user_step_all_unreachable(hass: HomeAssistant) -> None:
-    """If every candidate is unreachable, abort with cannot_connect (not an unknown error)."""
+    """If every candidate is unreachable, show the pairing step again with cannot_connect."""
     stale = make_service_info("11:22:33:44:55:66", rssi=-127)
     with patch_discovered(stale), patch_establish_connection(fail_for=(stale.address,)):
         result = await hass.config_entries.flow.async_init("ember_mug", context={"source": SOURCE_USER})
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "cannot_connect"
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "pair"
+    assert result["errors"] == {"base": "cannot_connect"}
 
 
 async def test_user_step_no_devices(hass: HomeAssistant) -> None:
