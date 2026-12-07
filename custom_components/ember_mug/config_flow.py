@@ -36,6 +36,27 @@ if TYPE_CHECKING:
     from homeassistant.data_entry_flow import FlowResult
 
 
+async def _async_connect_and_pair(service_info: BluetoothServiceInfoBleak) -> bool:
+    """Connect, try to pair, then disconnect. Return False if the device could not be reached."""
+    try:
+        client = await establish_connection(
+            client_class=BleakClient,
+            device=service_info.device,
+            name=f"{service_info.device.address}",
+        )
+    except (BleakError, TimeoutError) as err:
+        _LOGGER.debug("Unable to connect to %s: %s", service_info.address, err)
+        return False
+    try:
+        with contextlib.suppress(BleakError, EOFError):
+            await client.pair()
+    finally:
+        # Release the connection (and the proxy slot) so setup can reconnect cleanly
+        with contextlib.suppress(BleakError, EOFError, TimeoutError):
+            await client.disconnect()
+    return True
+
+
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Config Flow for Ember Mug."""
 
@@ -55,16 +76,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(discovery_info.address.replace(":", "").lower())
         self._abort_if_unique_id_configured(reload_on_update=False)
 
-        try:
-            client = await establish_connection(
-                client_class=BleakClient,
-                device=discovery_info.device,
-                name=f"{discovery_info.device.address}",
-            )
-            with contextlib.suppress(BleakError, EOFError):
-                await client.pair()
-        except BleakError, TimeoutError:
-            self.async_abort(reason="cannot_connect")
+        if not await _async_connect_and_pair(discovery_info):
+            return self.async_abort(reason="cannot_connect")
 
         self._discovery_info = discovery_info
         self._model_info = get_model_info_from_advertiser_data(discovery_info.advertisement)
@@ -92,7 +105,15 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if not self._discovery_info:
             current_addresses = self._async_current_ids(include_ignore=False)
-            for service_info in async_discovered_service_info(self.hass):
+            candidates_found = False
+            # Strongest signal first, so a stale cached device (e.g. a mug with a dead
+            # battery still remembered at RSSI -127) is tried last instead of first.
+            service_infos = sorted(
+                async_discovered_service_info(self.hass),
+                key=lambda info: info.rssi,
+                reverse=True,
+            )
+            for service_info in service_infos:
                 address = service_info.address
                 unique_id = address.replace(":", "").lower()
                 if unique_id in current_addresses:
@@ -107,20 +128,15 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         service_info.service_uuids,
                     )
                     continue
-                try:
-                    client = await establish_connection(
-                        client_class=BleakClient,
-                        device=service_info.device,
-                        name=f"{service_info.device.address}",
-                    )
-                    with contextlib.suppress(BleakError, EOFError):
-                        await client.pair()
-                except BleakError, TimeoutError:
-                    self.async_abort(reason="cannot_connect")
+                candidates_found = True
+                if not await _async_connect_and_pair(service_info):
+                    # Unreachable (out of range, flat battery, not in pairing mode): try the next one
+                    continue
                 self._discovery_info = service_info
+                self._model_info = get_model_info_from_advertiser_data(service_info.advertisement)
                 break
             else:
-                return self.async_abort(reason="no_new_devices")
+                return self.async_abort(reason="cannot_connect" if candidates_found else "no_new_devices")
 
         name = self._discovery_info.name
         default_name = self._model_info.name.split("(")[0].strip() if self._model_info else name

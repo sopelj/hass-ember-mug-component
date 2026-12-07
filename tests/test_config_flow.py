@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_BLUETOOTH
+from bleak.backends.device import BLEDevice
+from home_assistant_bluetooth import BluetoothServiceInfoBleak
+from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 
@@ -21,13 +24,60 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 
+def patch_establish_connection(*, fail_for: tuple[str, ...] = ()):
+    """Patch establish_connection; raise TimeoutError for addresses in fail_for."""
+    attempted: list[str] = []
+    clients: list[AsyncMock] = []
+
+    async def _establish_connection(*, device, **_kwargs):
+        attempted.append(device.address)
+        if device.address in fail_for:
+            raise TimeoutError
+        client = AsyncMock()
+        clients.append(client)
+        return client
+
+    mock = patch(
+        "custom_components.ember_mug.config_flow.establish_connection",
+        side_effect=_establish_connection,
+    )
+    mock.attempted = attempted
+    mock.clients = clients
+    return mock
+
+
+def patch_discovered(*service_infos: BluetoothServiceInfoBleak):
+    """Patch the discovered devices seen by the user step."""
+    return patch(
+        "custom_components.ember_mug.config_flow.async_discovered_service_info",
+        return_value=list(service_infos),
+    )
+
+
+def make_service_info(address: str, rssi: int) -> BluetoothServiceInfoBleak:
+    """Clone the test mug's service info with another address and RSSI."""
+    return BluetoothServiceInfoBleak(
+        **{
+            **MUG_SERVICE_INFO.as_dict(),
+            "address": address,
+            "rssi": rssi,
+            "device": BLEDevice(address, MUG_SERVICE_INFO.name, {}),
+        },
+    )
+
+
 async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
     """Test discovery via bluetooth with a valid device."""
-    result = await hass.config_entries.flow.async_init(
-        "ember_mug",
-        context={"source": SOURCE_BLUETOOTH},
-        data=MUG_SERVICE_INFO,
-    )
+    connection = patch_establish_connection()
+    with connection:
+        result = await hass.config_entries.flow.async_init(
+            "ember_mug",
+            context={"source": SOURCE_BLUETOOTH},
+            data=MUG_SERVICE_INFO,
+        )
+    # The pairing connection is released again
+    assert len(connection.clients) == 1
+    connection.clients[0].disconnect.assert_awaited_once()
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "user"
 
@@ -55,3 +105,48 @@ async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
         CONF_NAME: TEST_MUG_NAME,
     }
     assert len(mock_setup_entry.mock_calls) == 1
+
+
+async def test_bluetooth_discovery_cannot_connect(hass: HomeAssistant) -> None:
+    """An unreachable discovered mug aborts instead of continuing to the form."""
+    with patch_establish_connection(fail_for=(TEST_MAC,)):
+        result = await hass.config_entries.flow.async_init(
+            "ember_mug",
+            context={"source": SOURCE_BLUETOOTH},
+            data=MUG_SERVICE_INFO,
+        )
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"
+
+
+async def test_user_step_skips_unreachable_and_tries_strongest_first(hass: HomeAssistant) -> None:
+    """A stale cached mug (RSSI -127) must not block a reachable one."""
+    stale = make_service_info("11:22:33:44:55:66", rssi=-127)
+    near = make_service_info("AA:BB:CC:DD:EE:01", rssi=-40)
+    far = make_service_info("AA:BB:CC:DD:EE:02", rssi=-80)
+    connection = patch_establish_connection(fail_for=(near.address,))
+    with patch_discovered(stale, near, far), connection:
+        result = await hass.config_entries.flow.async_init("ember_mug", context={"source": SOURCE_USER})
+
+    # Tried strongest first, skipped the unreachable one, stopped at the first that worked
+    assert connection.attempted == [near.address, far.address]
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert far.address in str(result["data_schema"].schema[CONF_ADDRESS].container)
+
+
+async def test_user_step_all_unreachable(hass: HomeAssistant) -> None:
+    """If every candidate is unreachable, abort with cannot_connect (not an unknown error)."""
+    stale = make_service_info("11:22:33:44:55:66", rssi=-127)
+    with patch_discovered(stale), patch_establish_connection(fail_for=(stale.address,)):
+        result = await hass.config_entries.flow.async_init("ember_mug", context={"source": SOURCE_USER})
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"
+
+
+async def test_user_step_no_devices(hass: HomeAssistant) -> None:
+    """With no Ember devices around, abort with no_new_devices."""
+    with patch_discovered(), patch_establish_connection():
+        result = await hass.config_entries.flow.async_init("ember_mug", context={"source": SOURCE_USER})
+    assert result["type"] == FlowResultType.ABORT
+    assert result["reason"] == "no_new_devices"
