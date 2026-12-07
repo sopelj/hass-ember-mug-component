@@ -11,7 +11,7 @@ from bleak_retry_connector import establish_connection
 from ember_mug.consts import DEVICE_SERVICE_UUIDS
 from ember_mug.utils import get_model_info_from_advertiser_data
 from homeassistant import config_entries
-from homeassistant.components.bluetooth import async_discovered_service_info
+from homeassistant.components.bluetooth import async_discovered_service_info, async_last_service_info
 from homeassistant.const import CONF_ADDRESS, CONF_NAME, UnitOfTemperature
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
@@ -122,8 +122,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Ask the user to put the mug in pairing mode, then connect and pair."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            # Discovered device: only that one. Manual setup: every candidate, strongest first.
-            candidates = [self._discovery_info] if self._discovery_info else self._async_candidates()
+            # Discovered device: only that one, at its latest sighting (it may now be heard through
+            # a different adapter or proxy than at discovery). Manual: every candidate, strongest first.
+            if self._discovery_info:
+                address = self._discovery_info.address
+                candidates = [async_last_service_info(self.hass, address, connectable=True) or self._discovery_info]
+            else:
+                candidates = self._async_candidates()
             for service_info in candidates:
                 if not await _async_connect_and_pair(service_info):
                     # Unreachable (out of range, flat battery, not in pairing mode): try the next one

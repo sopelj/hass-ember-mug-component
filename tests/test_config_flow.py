@@ -27,10 +27,12 @@ if TYPE_CHECKING:
 def patch_establish_connection(*, fail_for: tuple[str, ...] = ()):
     """Patch establish_connection; raise TimeoutError for addresses in fail_for."""
     attempted: list[str] = []
+    devices: list[BLEDevice] = []
     clients: list[AsyncMock] = []
 
     async def _establish_connection(*, device, **_kwargs):
         attempted.append(device.address)
+        devices.append(device)
         if device.address in fail_for:
             raise TimeoutError
         client = AsyncMock()
@@ -42,8 +44,17 @@ def patch_establish_connection(*, fail_for: tuple[str, ...] = ()):
         side_effect=_establish_connection,
     )
     mock.attempted = attempted
+    mock.devices = devices
     mock.clients = clients
     return mock
+
+
+def patch_last_seen(service_info: BluetoothServiceInfoBleak | None):
+    """Patch the latest sighting of a device used when retrying a discovered mug."""
+    return patch(
+        "custom_components.ember_mug.config_flow.async_last_service_info",
+        return_value=service_info,
+    )
 
 
 def patch_discovered(*service_infos: BluetoothServiceInfoBleak):
@@ -111,7 +122,7 @@ async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
 
 async def test_bluetooth_discovery_cannot_connect_then_retry(hass: HomeAssistant) -> None:
     """A discovered mug that isn't in pairing mode gets the instructions, and a retry works."""
-    with patch_establish_connection(fail_for=(TEST_MAC,)):
+    with patch_establish_connection(fail_for=(TEST_MAC,)), patch_last_seen(None):
         result = await hass.config_entries.flow.async_init(
             "ember_mug",
             context={"source": SOURCE_BLUETOOTH},
@@ -128,11 +139,24 @@ async def test_bluetooth_discovery_cannot_connect_then_retry(hass: HomeAssistant
     assert result["step_id"] == "pair"
     assert result["errors"] == {"base": "cannot_connect"}
 
-    # The user puts the mug in pairing mode again and presses Submit
-    with patch_establish_connection():
+    # The user puts the mug in pairing mode again and presses Submit. By now it is heard
+    # through another adapter/proxy, so the retry must use that latest sighting.
+    moved = make_service_info(TEST_MAC, rssi=-45)
+    connection = patch_establish_connection()
+    with connection, patch_last_seen(moved):
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert connection.devices == [moved.device]
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "user"
+
+    with patch_async_setup_entry() as mock_setup_entry:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {CONF_ADDRESS: TEST_MAC, CONF_NAME: TEST_MUG_NAME},
+        )
+    await hass.async_block_till_done()
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert len(mock_setup_entry.mock_calls) == 1
 
 
 async def test_user_step_skips_unreachable_and_tries_strongest_first(hass: HomeAssistant) -> None:
