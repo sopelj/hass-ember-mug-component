@@ -1,0 +1,155 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "إضافة كوب Ember أو فنجان أو كوب سفر",
+        "data": {
+          "address": "الجهاز (عنوان MAC)",
+          "name": "الاسم",
+          "temperature_unit": "وحدة درجة الحرارة"
+        }
+      }
+    },
+    "abort": {
+      "unknown": "حدث خطأ غير معروف",
+      "cannot_connect": "تعذّر الاتصال بالجهاز.",
+      "no_new_devices": "لم يتم العثور على أجهزة Ember جديدة. يرجى التأكد من أن الجهاز في وضع الاقتران."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "إدارة الخيارات",
+        "data": {
+          "debug": "تفعيل وضع التصحيح لتسجيل سمات وقيم إضافية لأغراض التصحيح.",
+          "presets": "ربط بصيغة مفتاح/قيمة بين أسماء الإعدادات المسبقة ودرجات الحرارة المستهدفة (بالوحدة أعلاه)",
+          "presets_unit": "وحدة درجة الحرارة المستخدمة في الإعدادات المسبقة أدناه (!مهم: إذا غيّرت هذه الوحدة فعليك تحديث الأرقام في الإعدادات المسبقة وفقًا لذلك)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "low_battery": {
+        "name": "بطارية منخفضة"
+      },
+      "power": {
+        "name": "الطاقة"
+      }
+    },
+    "light": {
+      "led": {
+        "name": "LED"
+      }
+    },
+    "number": {
+      "target_temp": {
+        "name": "درجة الحرارة المستهدفة"
+      }
+    },
+    "select": {
+      "temperature_preset": {
+        "name": "إعداد درجة الحرارة المسبق",
+        "state": {
+          "latte": "لاتيه",
+          "cappuccino": "كابتشينو",
+          "coffee": "قهوة",
+          "black-tea": "شاي أسود",
+          "green-tea": "شاي أخضر"
+        }
+      },
+      "temperature_unit": {
+        "name": "وحدة درجة الحرارة"
+      },
+      "volume_level": {
+        "name": "مستوى الصوت",
+        "state": {
+          "low": "منخفض",
+          "medium": "متوسط",
+          "high": "مرتفع"
+        }
+      }
+    },
+    "sensor": {
+      "battery_percent": {
+        "name": "البطارية",
+        "state_attributes": {
+          "battery_voltage": {
+            "name": "جهد البطارية"
+          }
+        }
+      },
+      "current_temp": {
+        "name": "درجة الحرارة الحالية"
+      },
+      "liquid_level": {
+        "name": "مستوى السائل",
+        "state_attributes": {
+          "raw_liquid_level": {
+            "name": "مستوى السائل الخام"
+          },
+          "capacity": {
+            "name": "السعة (مل)"
+          }
+        }
+      },
+      "state": {
+        "name": "الحالة",
+        "state": {
+          "empty": "فارغ",
+          "filling": "يُملأ",
+          "cold_no_control": "بارد (بلا تحكم)",
+          "cooling": "يبرد",
+          "heating": "يسخن",
+          "perfect": "مثالي",
+          "standby": "في وضع الاستعداد",
+          "warm_no_control": "دافئ (بلا تحكم)"
+        },
+        "state_attributes": {
+          "colour": {
+            "name": "اللون",
+            "state": {
+              "black": "أسود",
+              "blue": "أزرق",
+              "copper": "نحاسي",
+              "gold": "ذهبي",
+              "grey": "رمادي",
+              "red": "أحمر",
+              "sage-green": "أخضر مريمي",
+              "sandstone": "رملي",
+              "rose-gold": "ذهبي وردي",
+              "stainless-steel": "فولاذ مقاوم للصدأ",
+              "unknown": "غير معروف",
+              "white": "أبيض"
+            }
+          },
+          "date_time_zone": {
+            "name": "التاريخ والمنطقة الزمنية"
+          },
+          "dsk": {
+            "name": "DSK"
+          },
+          "firmware_info": {
+            "name": "معلومات البرنامج الثابت"
+          },
+          "raw_state": {
+            "name": "الحالة الخام"
+          },
+          "udsk": {
+            "name": "UDSK"
+          }
+        }
+      }
+    },
+    "switch": {
+      "temperature_control": {
+        "name": "التحكم في درجة الحرارة"
+      }
+    },
+    "text": {
+      "name": {
+        "name": "الاسم"
+      }
+    }
+  }
+}
