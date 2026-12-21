@@ -1,6 +1,10 @@
 {
   "config": {
     "step": {
+      "pair": {
+        "title": "Put your Ember in pairing mode",
+        "description": "Press and hold the button on your Ember until its light flashes blue, then press Submit straight away. It only stays in pairing mode for about 20 seconds.\n\nIf it is connected to the Ember app, close the app or turn off your phone's Bluetooth first."
+      },
       "user": {
         "title": "Add an Ember Mug, Cup or Travel Mug",
         "data": {
@@ -9,6 +13,9 @@
           "temperature_unit": "Temperature Unit"
         }
       }
+    },
+    "error": {
+      "cannot_connect": "Couldn't connect to the Ember. Make sure its light is flashing blue, then press Submit again."
     },
     "abort": {
       "unknown": "Unknown error occurred",
