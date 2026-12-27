@@ -83,6 +83,8 @@ Once you set it up, please forget the mug on your phone or at least disable Blue
 For an easy and beautiful way to display the state of your device [@Flight-Lab](https://github.com/Flight-Lab)
 made an [Ember Mug Card](https://github.com/Flight-Lab/ember-mug-card) for this integration.
 
+[@KindOfNerdy](https://github.com/KindOfNerdy) made [Ember Card](https://github.com/KindOfNerdy/ember-card), which shows all your Ember devices in one card.
+
 #### Troubleshooting
 
 ##### Changing modes / button functions
