@@ -1,0 +1,155 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Adicionar uma Ember Mug, Cup ou Travel Mug",
+        "data": {
+          "address": "Dispositivo (endereço MAC)",
+          "name": "Nome",
+          "temperature_unit": "Unidade de temperatura"
+        }
+      }
+    },
+    "abort": {
+      "unknown": "Ocorreu um erro desconhecido",
+      "cannot_connect": "Não foi possível ligar ao dispositivo.",
+      "no_new_devices": "Não foram encontrados novos dispositivos Ember. Confirma que está no modo de emparelhamento."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Gerir as opções",
+        "data": {
+          "debug": "Ativa o modo de depuração para registar atributos e valores adicionais para depuração.",
+          "presets": "Um mapeamento chave/valor dos nomes das predefinições para as temperaturas pretendidas (na unidade acima)",
+          "presets_unit": "Unidade de temperatura usada nas predefinições abaixo (!importante: se a alterares, tens de atualizar os números das predefinições em conformidade)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "low_battery": {
+        "name": "Bateria fraca"
+      },
+      "power": {
+        "name": "Energia"
+      }
+    },
+    "light": {
+      "led": {
+        "name": "LED"
+      }
+    },
+    "number": {
+      "target_temp": {
+        "name": "Temperatura pretendida"
+      }
+    },
+    "select": {
+      "temperature_preset": {
+        "name": "Predefinição de temperatura",
+        "state": {
+          "latte": "Latte",
+          "cappuccino": "Cappuccino",
+          "coffee": "Café",
+          "black-tea": "Chá preto",
+          "green-tea": "Chá verde"
+        }
+      },
+      "temperature_unit": {
+        "name": "Unidade de temperatura"
+      },
+      "volume_level": {
+        "name": "Nível do volume",
+        "state": {
+          "low": "Baixo",
+          "medium": "Médio",
+          "high": "Alto"
+        }
+      }
+    },
+    "sensor": {
+      "battery_percent": {
+        "name": "Bateria",
+        "state_attributes": {
+          "battery_voltage": {
+            "name": "Tensão da bateria"
+          }
+        }
+      },
+      "current_temp": {
+        "name": "Temperatura atual"
+      },
+      "liquid_level": {
+        "name": "Nível do líquido",
+        "state_attributes": {
+          "raw_liquid_level": {
+            "name": "Nível do líquido (valor bruto)"
+          },
+          "capacity": {
+            "name": "Capacidade (ml)"
+          }
+        }
+      },
+      "state": {
+        "name": "Estado",
+        "state": {
+          "empty": "Vazia",
+          "filling": "A encher",
+          "cold_no_control": "Fria (sem controlo)",
+          "cooling": "A arrefecer",
+          "heating": "A aquecer",
+          "perfect": "Perfeita",
+          "standby": "Em espera",
+          "warm_no_control": "Morna (sem controlo)"
+        },
+        "state_attributes": {
+          "colour": {
+            "name": "Cor",
+            "state": {
+              "black": "Preto",
+              "blue": "Azul",
+              "copper": "Cobre",
+              "gold": "Dourado",
+              "grey": "Cinzento",
+              "red": "Vermelho",
+              "sage-green": "Verde-salva",
+              "sandstone": "Arenito",
+              "rose-gold": "Ouro rosa",
+              "stainless-steel": "Aço inoxidável",
+              "unknown": "Desconhecido",
+              "white": "Branco"
+            }
+          },
+          "date_time_zone": {
+            "name": "Data e fuso horário"
+          },
+          "dsk": {
+            "name": "DSK"
+          },
+          "firmware_info": {
+            "name": "Informações do firmware"
+          },
+          "raw_state": {
+            "name": "Estado (valor bruto)"
+          },
+          "udsk": {
+            "name": "UDSK"
+          }
+        }
+      }
+    },
+    "switch": {
+      "temperature_control": {
+        "name": "Controlo da temperatura"
+      }
+    },
+    "text": {
+      "name": {
+        "name": "Nome"
+      }
+    }
+  }
+}
