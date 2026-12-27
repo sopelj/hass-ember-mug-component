@@ -1,0 +1,123 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ember-Becher, -Tasse oder -Reisebecher hinzufügen",
+        "data": {
+          "address": "Gerät (MAC-Adresse)",
+          "name": "Name",
+          "temperature_unit": "Temperatureinheit"
+        }
+      }
+    },
+    "abort": {
+      "unknown": "Unbekannter Fehler aufgetreten",
+      "cannot_connect": "Verbindung zum Gerät nicht möglich.",
+      "no_new_devices": "Keine neuen Ember-Geräte gefunden. Stelle sicher, dass sich das Gerät im Kopplungsmodus befindet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen verwalten",
+        "data": {
+          "debug": "Debug-Modus aktivieren, um zusätzliche Attribute und Werte zur Fehlersuche zu protokollieren.",
+          "presets": "Zuordnung von Voreinstellungsnamen zu Zieltemperaturen (in der oben gewählten Einheit)",
+          "presets_unit": "Temperatureinheit für die Voreinstellungen unten (Wichtig: Wenn du sie änderst, musst du auch die Werte der Voreinstellungen anpassen)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "low_battery": { "name": "Akku schwach" },
+      "power": { "name": "Stromversorgung" }
+    },
+    "light": {
+      "led": { "name": "LED" }
+    },
+    "number": {
+      "target_temp": { "name": "Zieltemperatur" }
+    },
+    "select": {
+      "temperature_preset": {
+        "name": "Temperaturvoreinstellung",
+        "state": {
+          "latte": "Latte",
+          "cappuccino": "Cappuccino",
+          "coffee": "Kaffee",
+          "black-tea": "Schwarztee",
+          "green-tea": "Grüntee"
+        }
+      },
+      "temperature_unit": { "name": "Temperatureinheit" },
+      "volume_level": {
+        "name": "Lautstärke",
+        "state": {
+          "low": "Niedrig",
+          "medium": "Mittel",
+          "high": "Hoch"
+        }
+      }
+    },
+    "sensor": {
+      "battery_percent": {
+        "name": "Akku",
+        "state_attributes": {
+          "battery_voltage": { "name": "Akkuspannung" }
+        }
+      },
+      "current_temp": { "name": "Aktuelle Temperatur" },
+      "liquid_level": {
+        "name": "Füllstand",
+        "state_attributes": {
+          "raw_liquid_level": { "name": "Füllstand (Rohwert)" },
+          "capacity": { "name": "Fassungsvermögen (ml)" }
+        }
+      },
+      "state": {
+        "name": "Status",
+        "state": {
+          "empty": "Leer",
+          "filling": "Wird befüllt",
+          "cold_no_control": "Kalt (ungeregelt)",
+          "cooling": "Kühlt ab",
+          "heating": "Heizt auf",
+          "perfect": "Perfekt",
+          "standby": "Standby",
+          "warm_no_control": "Warm (ungeregelt)"
+        },
+        "state_attributes": {
+          "colour": {
+            "name": "Farbe",
+            "state": {
+              "black": "Schwarz",
+              "blue": "Blau",
+              "copper": "Kupfer",
+              "gold": "Gold",
+              "grey": "Grau",
+              "red": "Rot",
+              "sage-green": "Salbeigrün",
+              "sandstone": "Sandstein",
+              "rose-gold": "Roségold",
+              "stainless-steel": "Edelstahl",
+              "unknown": "Unbekannt",
+              "white": "Weiß"
+            }
+          },
+          "date_time_zone": { "name": "Datum und Zeitzone" },
+          "dsk": { "name": "DSK" },
+          "firmware_info": { "name": "Firmware-Info" },
+          "raw_state": { "name": "Status (Rohwert)" },
+          "udsk": { "name": "UDSK" }
+        }
+      }
+    },
+    "switch": {
+      "temperature_control": { "name": "Temperaturregelung" }
+    },
+    "text": {
+      "name": { "name": "Name" }
+    }
+  }
+}
