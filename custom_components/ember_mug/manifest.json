@@ -41,5 +41,5 @@
   "requirements": [
     "python-ember-mug==1.5.1"
   ],
-  "version": "1.5.3"
+  "version": "1.5.4"
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.4]
+
+## Added
+- Arabic translations (Thanks [@A-AL-ANAZI](https://github.com/A-AL-ANAZI))
+- European Portuguese translations (Thanks [@GuilhermePintao](https://github.com/GuilhermePintao))
+- German translations (Thanks [@KindOfNerdy](https://github.com/KindOfNerdy))
+- Link to another Ember Mug Card in README (Thanks [@KindOfNerdy](https://github.com/KindOfNerdy))
+
+### Fixes
+- Use retry_connector in setup flow to avoid issues settings up
+
+### Maintenance
+- Update dependencies
+
 ## [1.5.3]
 
 ### Fixes
