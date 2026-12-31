@@ -7,6 +7,7 @@
 
 ## Fixed
 - Abort on stale devices and use nearest device (Thanks [@kfiducia](https://github.com/kfiducia))
+- Setup no longer crashes if pairing times out or the Bluetooth proxy cannot pair (Thanks [@kfiducia](https://github.com/kfiducia))
 
 ### Changes
 - Update to python-ember-mug==1.6.0b
