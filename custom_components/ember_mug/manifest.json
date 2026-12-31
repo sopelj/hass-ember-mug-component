@@ -17,6 +17,10 @@
     {
       "service_uuid": "fc543622-236c-4c94-8fa9-944a3e5353fa",
       "manufacturer_id": 961
+    },
+    {
+      "service_uuid": "fc5421a1-236c-4c94-8fa9-944a3e5353fa",
+      "manufacturer_id": 961
     }
   ],
   "categories": [
