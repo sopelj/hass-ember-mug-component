@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.6.0]
+
+## Added
+- Detect Ember Mug 3 (Thanks [@kfiducia](https://github.com/kfiducia))
+
+## Fixed
+- Abort on stale devices and use nearest device (Thanks [@kfiducia](https://github.com/kfiducia))
+
+### Changes
+- Update to python-ember-mug==1.6.0b
+
 ## [1.5.4]
 
 ## Added

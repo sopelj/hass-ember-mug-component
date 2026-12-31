@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from ember_mug.consts import DeviceModel
 from ember_mug.data import ModelInfo
@@ -78,7 +78,8 @@ async def test_setup_update_number(
     target_temp_state = hass.states.get(entity_id)
     assert target_temp_state.state == "0.0"
 
-    with patch.object(mock_mug, "set_target_temp") as mock_set:
+    mock_set = AsyncMock()
+    with patch.multiple(mock_mug, set_target_temp=mock_set, _session_prepared=True):
         await hass.services.async_call(
             "number",
             "set_value",

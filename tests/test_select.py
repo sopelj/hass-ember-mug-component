@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from ember_mug.consts import DeviceModel, VolumeLevel
@@ -193,7 +193,8 @@ async def test_update_volume_travel_mug(
     volume_level_state = hass.states.get(entity_id)
     assert volume_level_state.state == "low"
 
-    with patch.object(mock_mug, "set_volume_level") as mock_set:
+    mock_set = AsyncMock()
+    with patch.multiple(mock_mug, set_volume_level=mock_set, _session_prepared=True):
         await hass.services.async_call(
             "select",
             "select_option",
