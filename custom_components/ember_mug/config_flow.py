@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 
 async def _async_connect_and_pair(service_info: BluetoothServiceInfoBleak) -> bool:
-    """Connect, try to pair, then disconnect. Return False if the device could not be reached."""
+    """Connect, try to pair, then disconnect. Return False if the device could not be reached or timed out."""
     try:
         client = await establish_connection(
             client_class=BleakClient,
@@ -48,8 +48,13 @@ async def _async_connect_and_pair(service_info: BluetoothServiceInfoBleak) -> bo
         _LOGGER.debug("Unable to connect to %s: %s", service_info.address, err)
         return False
     try:
-        with contextlib.suppress(BleakError, EOFError):
+        # NotImplementedError: ESPHome proxies older than 2024.3 can't pair
+        with contextlib.suppress(BleakError, EOFError, NotImplementedError):
             await client.pair()
+    except TimeoutError as err:
+        # Connected, but the device never answered the pairing request
+        _LOGGER.debug("Timed out pairing with %s: %s", service_info.address, err)
+        return False
     finally:
         # Release the connection (and the proxy slot) so setup can reconnect cleanly
         with contextlib.suppress(BleakError, EOFError, TimeoutError):

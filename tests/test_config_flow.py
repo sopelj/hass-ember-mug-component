@@ -24,8 +24,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 
-def patch_establish_connection(*, fail_for: tuple[str, ...] = ()):
-    """Patch establish_connection; raise TimeoutError for addresses in fail_for."""
+def patch_establish_connection(*, fail_for: tuple[str, ...] = (), pair_error: type[Exception] | None = None):
+    """Patch establish_connection; raise TimeoutError for addresses in fail_for, and pair_error when pairing."""
     attempted: list[str] = []
     devices: list[BLEDevice] = []
     clients: list[AsyncMock] = []
@@ -36,6 +36,7 @@ def patch_establish_connection(*, fail_for: tuple[str, ...] = ()):
         if device.address in fail_for:
             raise TimeoutError
         client = AsyncMock()
+        client.pair.side_effect = pair_error
         clients.append(client)
         return client
 
@@ -198,3 +199,45 @@ async def test_user_step_no_devices(hass: HomeAssistant) -> None:
         result = await hass.config_entries.flow.async_init("ember_mug", context={"source": SOURCE_USER})
     assert result["type"] == FlowResultType.ABORT
     assert result["reason"] == "no_new_devices"
+
+
+async def test_pairing_timeout_shows_pair_step_then_retry(hass: HomeAssistant) -> None:
+    """A mug that connects but never answers the pairing request can be retried."""
+    timed_out = patch_establish_connection(pair_error=TimeoutError)
+    with timed_out, patch_last_seen(None):
+        result = await hass.config_entries.flow.async_init(
+            "ember_mug",
+            context={"source": SOURCE_BLUETOOTH},
+            data=MUG_SERVICE_INFO,
+        )
+        assert result["type"] == FlowResultType.FORM
+        assert result["step_id"] == "pair"
+        assert not result["errors"]
+
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "pair"
+    assert result["errors"] == {"base": "cannot_connect"}
+    # Every timed out attempt still releases its connection
+    assert len(timed_out.clients) == 2
+    for client in timed_out.clients:
+        client.disconnect.assert_awaited_once()
+
+    with patch_establish_connection(), patch_last_seen(None):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "user"
+
+
+async def test_pairing_not_supported_by_proxy(hass: HomeAssistant) -> None:
+    """ESPHome proxies older than 2024.3 can't pair; carry on, as for other pairing errors."""
+    connection = patch_establish_connection(pair_error=NotImplementedError)
+    with connection:
+        result = await hass.config_entries.flow.async_init(
+            "ember_mug",
+            context={"source": SOURCE_BLUETOOTH},
+            data=MUG_SERVICE_INFO,
+        )
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "user"
+    connection.clients[0].disconnect.assert_awaited_once()
